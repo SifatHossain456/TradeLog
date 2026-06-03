@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeLog — Crypto Trading Journal</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        TradeLog
+      </div>
+      <div class="live-badge" id="liveBadge">
+        <span class="live-dot"></span> Live Prices
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="hbtn" id="demoBtn">Load Demo</button>
+      <button class="hbtn" id="exportBtn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </button>
+      <button class="hbtn primary" id="addTradeBtn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Trade
+      </button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Stats -->
+    <section class="stats-grid" id="statsGrid"></section>
+
+    <!-- Charts row 1 -->
+    <section class="charts-row">
+      <div class="chart-box span2">
+        <div class="chart-head">
+          <h3>Equity Curve</h3>
+          <span class="chart-sub" id="equityTotal"></span>
+        </div>
+        <div class="chart-wrap h240"><canvas id="equityChart"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-head"><h3>Win / Loss</h3></div>
+        <div class="chart-wrap h240"><canvas id="winLossChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Charts row 2 -->
+    <section class="charts-row">
+      <div class="chart-box span2">
+        <div class="chart-head"><h3>Monthly P&L</h3></div>
+        <div class="chart-wrap h220"><canvas id="monthlyChart"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-head"><h3>Asset Breakdown</h3></div>
+        <div class="chart-wrap h220"><canvas id="assetChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Trade table -->
+    <section class="table-section">
+      <div class="table-toolbar">
+        <div class="table-left">
+          <h3>Trade History</h3>
+          <span class="trade-count" id="tradeCount"></span>
+        </div>
+        <div class="filters">
+          <select id="filterAsset"><option value="">All Assets</option></select>
+          <select id="filterDir">
+            <option value="">All</option>
+            <option value="long">Long</option>
+            <option value="short">Short</option>
+          </select>
+          <select id="filterStatus">
+            <option value="">All Trades</option>
+            <option value="closed">Closed</option>
+            <option value="open">Open</option>
+          </select>
+          <input type="text" id="searchInput" placeholder="Search notes…" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="tradeTable">
+          <thead>
+            <tr>
+              <th data-sort="entryDate">Date <span class="sort-icon">↕</span></th>
+              <th>Asset</th>
+              <th>Dir</th>
+              <th data-sort="entryPrice">Entry</th>
+              <th data-sort="exitPrice">Exit</th>
+              <th>Qty</th>
+              <th data-sort="pnl">P&L</th>
+              <th>P&L%</th>
+              <th>Fees</th>
+              <th>Exchange</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tradeBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="emptyState">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+        <p>No trades yet. Click <strong>New Trade</strong> to get started.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Add / Edit Trade Modal -->
+  <div class="modal-backdrop" id="tradeModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">New Trade</h2>
+        <button class="modal-close" id="modalClose">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="tradeForm" autocomplete="off">
+        <input type="hidden" id="editId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Asset</label>
+            <input list="assetSuggestions" id="fAsset" placeholder="BTC" required />
+            <datalist id="assetSuggestions">
+              <option value="BTC"><option value="ETH"><option value="SOL"><option value="BNB">
+              <option value="MATIC"><option value="AVAX"><option value="ARB"><option value="OP">
+              <option value="LINK"><option value="UNI"><option value="AAVE"><option value="GMX">
+              <option value="DOGE"><option value="PEPE"><option value="WIF"><option value="SUI">
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label>Direction</label>
+            <div class="dir-toggle">
+              <button type="button" class="dir-btn active" data-dir="long">Long</button>
+              <button type="button" class="dir-btn" data-dir="short">Short</button>
+            </div>
+            <input type="hidden" id="fDirection" value="long" />
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <div class="dir-toggle">
+              <button type="button" class="dir-btn active" data-status="closed">Closed</button>
+              <button type="button" class="dir-btn" data-status="open">Open</button>
+            </div>
+            <input type="hidden" id="fStatus" value="closed" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Entry Price ($)</label>
+            <input type="number" id="fEntry" placeholder="42000" step="0.0001" min="0" required />
+          </div>
+          <div class="form-group" id="exitGroup">
+            <label>Exit Price ($)</label>
+            <input type="number" id="fExit" placeholder="48000" step="0.0001" min="0" />
+          </div>
+          <div class="form-group">
+            <label>Quantity</label>
+            <input type="number" id="fQty" placeholder="0.5" step="0.0001" min="0" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Entry Date</label>
+            <input type="date" id="fEntryDate" required />
+          </div>
+          <div class="form-group" id="exitDateGroup">
+            <label>Exit Date</label>
+            <input type="date" id="fExitDate" />
+          </div>
+          <div class="form-group">
+            <label>Fees ($)</label>
+            <input type="number" id="fFees" placeholder="0" step="0.01" min="0" value="0" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Exchange</label>
+            <input list="exchangeSuggestions" id="fExchange" placeholder="Binance" />
+            <datalist id="exchangeSuggestions">
+              <option value="Binance"><option value="Bybit"><option value="OKX">
+              <option value="Coinbase"><option value="dYdX"><option value="GMX">
+              <option value="Uniswap"><option value="Hyperliquid"><option value="Kraken">
+            </datalist>
+          </div>
+          <div class="form-group span2">
+            <label>Notes</label>
+            <input type="text" id="fNotes" placeholder="Setup reason, confluence…" />
+          </div>
+        </div>
+
+        <!-- Live P&L preview -->
+        <div class="pnl-preview" id="pnlPreview" style="display:none">
+          <span class="pnl-label">Estimated P&L:</span>
+          <span class="pnl-value" id="pnlPreviewVal"></span>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="hbtn" id="cancelBtn">Cancel</button>
+          <button type="submit" class="hbtn primary" id="saveBtn">Add Trade</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete confirm -->
+  <div class="modal-backdrop" id="deleteModal">
+    <div class="modal small">
+      <h2>Delete Trade?</h2>
+      <p style="color:var(--muted);font-size:13px;margin:8px 0 20px">This action cannot be undone.</p>
+      <div class="modal-footer">
+        <button class="hbtn" id="deleteCancelBtn">Cancel</button>
+        <button class="hbtn danger" id="deleteConfirmBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
